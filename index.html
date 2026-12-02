@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kocham cię ♥</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    canvas {
+      display: block;
+      width: min(95vw, 95dvh, 800px);
+      height: min(95vw, 95dvh, 800px);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="heartCanvas"></canvas>
+
+<script>
+  const canvas = document.getElementById("heartCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const W = 800, H = 800;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.scale(dpr, dpr);
+
+  const SCALE = 300;
+  const CX = W / 2;
+  const CY = H / 2 + 20;
+  const APPEAR_EVERY = 2;
+  const FADE_FRAMES = 25;
+
+  // --- Ustawienia napisu "pipi" ---
+  const POPUP_TEXT = "pipi";
+  const POPUP_DELAY = 60;     // ~2 sekundy po ułożeniu serca (60 klatek przy 30 FPS)
+  const POPUP_DURATION = 90;  // ~3 sekundy lotu i znikania
+
+  const BASE = [255, 50, 60];
+  const FLASH = [255, 215, 220];
+
+  const WORDS = [
+    "Kocham cię", "I love you", "Te amo", "Je t'aime", "Ich liebe dich",
+    "Ti amo", "Я тебя люблю", "愛してる", "我爱你", "사랑해",
+    "Σ' αγαπώ", "Seni seviyorum", "Aku cinta kamu", "Anh yêu em",
+    "Ik hou van jou", "Jag älskar dig", "Eu te amo", "Te quiero",
+    "Я тебе кохаю", "Miłość", "Σ' αγαπάω", "ฉันรักเธอ",
+    "Ti voglio bene", "Mahal kita", "Szeretlek", "Rakastan sinua",
+    "Jeg elsker deg", "Ég elska þig", "Te iubesc", "Milujem ťa"
+  ];
+
+  function insideHeart(x, y) {
+    return Math.pow(x * x + y * y - 1, 3) - x * x * Math.pow(y, 3) <= 0;
+  }
+
+  function lerp(c1, c2, t) {
+    return [
+      Math.round(c1[0] + (c2[0] - c1[0]) * t),
+      Math.round(c1[1] + (c2[1] - c1[1]) * t),
+      Math.round(c1[2] + (c2[2] - c1[2]) * t)
+    ];
+  }
+
+  function randomChoice(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  }
+
+  function generatePositions() {
+    const placed = [];
+    const sizes = [11, 12, 13, 14, 15];
+    for (let attempts = 0; attempts < 18000; attempts++) {
