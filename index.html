@@ -2,8 +2,11 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Kocham cię ♥</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
   <style>
     * {
       box-sizing: border-box;
@@ -13,83 +16,257 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: #000;
+      background: #000;
+      overflow: hidden;
       display: flex;
       justify-content: center;
       align-items: center;
-      overflow: hidden;
       touch-action: manipulation;
     }
-    canvas {
+    #heartCanvas {
       display: block;
-      width: min(95vw, 95dvh, 800px);
-      height: min(95vw, 95dvh, 800px);
-      cursor: pointer;
+      width: 96vmin;
+      height: 96vmin;
+      max-width: 800px;
+      max-height: 800px;
+      background: #000;
+    }
+    #popupOverlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #popupText {
+      font-family: "Pacifico", "Brush Script MT", cursive, sans-serif;
+      font-size: clamp(44px, 14vw, 90px);
+      color: #fff0f3;
+      text-shadow:
+        0 0 12px rgba(255, 70, 100, 0.95),
+        0 0 28px rgba(255, 40, 80, 0.8),
+        0 0 50px rgba(255, 20, 60, 0.6);
+      opacity: 0;
+      transform: scale(0.2);
+      will-change: transform, opacity;
+    }
+    #popupText.fly {
+      animation: flyOut 3s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+    }
+    @keyframes flyOut {
+      0% {
+        opacity: 0;
+        transform: scale(0.2);
+      }
+      15% {
+        opacity: 1;
+        transform: scale(0.95);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(4.2);
+      }
     }
   </style>
 </head>
 <body>
 
-<canvas id="heartCanvas"></canvas>
+<canvas id="heartCanvas" width="800" height="800"></canvas>
+
+<div id="popupOverlay">
+  <div id="popupText">pipi</div>
+</div>
 
 <script>
-  const canvas = document.getElementById("heartCanvas");
-  const ctx = canvas.getContext("2d");
+  (function () {
+    const canvas = document.getElementById("heartCanvas");
+    const ctx = canvas.getContext("2d");
+    const popupEl = document.getElementById("popupText");
 
-  const W = 800, H = 800;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.scale(dpr, dpr);
+    const W = 800;
+    const H = 800;
+    const SCALE = 310;
+    const CX = W / 2;
+    const CY = H / 2 + 30;
 
-  const SCALE = 300;
-  const CX = W / 2;
-  const CY = H / 2 + 20;
-  const APPEAR_EVERY = 2;
-  const FADE_FRAMES = 25;
+    const APPEAR_EVERY = 1;
+    const FADE_FRAMES = 16;
+    const POPUP_DELAY_MS = 2000; // 2 sekundy po ułożeniu serca
 
-  // --- Ustawienia napisu "pipi" ---
-  const POPUP_TEXT = "pipi";
-  const POPUP_DELAY = 60;     // ~2 sekundy po ułożeniu serca (60 klatek przy 30 FPS)
-  const POPUP_DURATION = 90;  // ~3 sekundy lotu i znikania
+    const BASE = [255, 50, 65];
+    const FLASH = [255, 215, 225];
 
-  const BASE = [255, 50, 60];
-  const FLASH = [255, 215, 220];
-
-  const WORDS = [
-    "Kocham cię", "I love you", "Te amo", "Je t'aime", "Ich liebe dich",
-    "Ti amo", "Я тебя люблю", "愛してる", "我爱你", "사랑해",
-    "Σ' αγαπώ", "Seni seviyorum", "Aku cinta kamu", "Anh yêu em",
-    "Ik hou van jou", "Jag älskar dig", "Eu te amo", "Te quiero",
-    "Я тебе кохаю", "Miłość", "Σ' αγαπάω", "ฉันรักเธอ",
-    "Ti voglio bene", "Mahal kita", "Szeretlek", "Rakastan sinua",
-    "Jeg elsker deg", "Ég elska þig", "Te iubesc", "Milujem ťa"
-  ];
-
-  function insideHeart(x, y) {
-    return Math.pow(x * x + y * y - 1, 3) - x * x * Math.pow(y, 3) <= 0;
-  }
-
-  function lerp(c1, c2, t) {
-    return [
-      Math.round(c1[0] + (c2[0] - c1[0]) * t),
-      Math.round(c1[1] + (c2[1] - c1[1]) * t),
-      Math.round(c1[2] + (c2[2] - c1[2]) * t)
+    const WORDS = [
+      "Kocham cię", "I love you", "Te amo", "Je t'aime", "Ich liebe dich",
+      "Ti amo", "Я тебя люблю", "愛してる", "我爱你", "사랑해",
+      "Σ' αγαπώ", "Seni seviyorum", "Aku cinta kamu", "Anh yêu em",
+      "Ik hou van jou", "Jag älskar dig", "Eu te amo", "Te quiero",
+      "Я тебе кохаю", "Miłość", "ฉันรักเธอ", "Ti voglio bene",
+      "Mahal kita", "Szeretlek", "Rakastan sinua", "Jeg elsker deg",
+      "Ég elska þig", "Te iubesc", "Milujem ťa"
     ];
-  }
 
-  function randomChoice(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
-  }
-
-  function shuffle(arr) {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
+    function insideHeart(x, y) {
+      const a = x * x + y * y - 1;
+      return a * a * a - x * x * y * y * y <= 0;
     }
-  }
 
-  function generatePositions() {
-    const placed = [];
-    const sizes = [11, 12, 13, 14, 15];
-    for (let attempts = 0; attempts < 18000; attempts++) {
+    function boxInsideHeart(px, py, w, h) {
+      const hw = w / 2;
+      const hh = h / 2;
+      const pts = [
+        [px, py],
+        [px - hw, py - hh],
+        [px + hw, py - hh],
+        [px - hw, py + hh],
+        [px + hw, py + hh]
+      ];
+      for (let i = 0; i < pts.length; i++) {
+        const hx = (pts[i][0] - CX) / SCALE;
+        const hy = (CY - pts[i][1]) / SCALE;
+        if (!insideHeart(hx, hy)) return false;
+      }
+      return true;
+    }
+
+    function lerp(c1, c2, t) {
+      return [
+        Math.round(c1[0] + (c2[0] - c1[0]) * t),
+        Math.round(c1[1] + (c2[1] - c1[1]) * t),
+        Math.round(c1[2] + (c2[2] - c1[2]) * t)
+      ];
+    }
+
+    function rand(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function generatePositions() {
+      const placed = [];
+      const sizes = [9, 10, 11, 12, 13];
+
+      for (let i = 0; i < 25000; i++) {
+        const x = Math.random() * 2.4 - 1.2;
+        const y = Math.random() * 2.3 - 1.05;
+        if (!insideHeart(x, y)) continue;
+
+        const text = rand(WORDS);
+        const size = rand(sizes);
+        ctx.font = "bold " + size + "px Arial, sans-serif";
+        const w = ctx.measureText(text).width + 6;
+        const h = size * 1.45;
+        const px = CX + x * SCALE;
+        const py = CY - y * SCALE;
+
+        if (!boxInsideHeart(px, py, w, h)) continue;
+
+        let ok = true;
+        for (let j = 0; j < placed.length; j++) {
+          const q = placed[j];
+          if (Math.abs(px - q.x) < (w + q.w) / 2 && Math.abs(py - q.y) < (h + q.h) / 2) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) placed.push({ x: px, y: py, w: w, h: h, text: text, size: size });
+      }
+
+      for (let i = placed.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = placed[i];
+        placed[i] = placed[j];
+        placed[j] = tmp;
+      }
+      return placed;
+    }
+
+    let items = [];
+    let frame = 0;
+    let totalAppear = 0;
+    let popupTriggered = false;
+    let popupTimer = null;
+
+    function restart() {
+      if (popupTimer) clearTimeout(popupTimer);
+      popupTriggered = false;
+      popupEl.classList.remove("fly");
+      void popupEl.offsetWidth; // reset animacji CSS
+
+      const positions = generatePositions();
+      items = positions.map(function (pos, i) {
+        return {
+          x: pos.x,
+          y: pos.y,
+          text: pos.text,
+          size: pos.size,
+          start: i * APPEAR_EVERY,
+          flash: 0
+        };
+      });
+      frame = 0;
+      totalAppear = items.length * APPEAR_EVERY + FADE_FRAMES;
+    }
+
+    function tick() {
+      frame++;
+      const done = frame > totalAppear;
+
+      if (done && !popupTriggered) {
+        popupTriggered = true;
+        popupTimer = setTimeout(function () {
+          popupEl.classList.add("fly");
+        }, POPUP_DELAY_MS);
+      }
+
+      if (done && items.length > 0) {
+        const count = rand([0, 1, 1, 2]);
+        for (let i = 0; i < count; i++) {
+          rand(items).flash = 1;
+        }
+      }
+
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        let t = (frame - it.start) / FADE_FRAMES;
+        if (t <= 0) continue;
+        if (t > 1) t = 1;
+
+        let color = lerp([0, 0, 0], BASE, t);
+        if (it.flash > 0) {
+          if (t >= 1) color = lerp(BASE, FLASH, it.flash);
+          it.flash = Math.max(0, it.flash - 0.05);
+        }
+
+        ctx.font = "bold " + it.size + "px Arial, sans-serif";
+        ctx.fillStyle = "rgb(" + color[0] + "," + color[1] + "," + color[2] + ")";
+        ctx.fillText(it.text, it.x, it.y);
+      }
+    }
+
+    window.addEventListener("keydown", function (e) {
+      if (e.code === "Space") {
+        e.preventDefault();
+        restart();
+      }
+    });
+
+    canvas.addEventListener("click", restart);
+
+    restart();
+    setInterval(tick, 33);
+  })();
+</script>
+
+</body>
+</html>
